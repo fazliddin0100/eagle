@@ -7,6 +7,7 @@ Interaktiv menyu yoki CLI orqali ishlaydi.
 import argparse
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import dir_finder
 import subdomain_finder
@@ -112,26 +113,25 @@ def interactive_run(use_color: bool) -> None:
         print(color("[!] Domen kiritilmadi", Colors.RED, use_color))
         sys.exit(1)
 
-    threads = int(ask("Threadlar soni", "30") or "30")
+    thread_count = int(ask("Threadlar soni", "30") or "30")
     include_queries = ask_yes_no("Query stringlarni ham tekshirish", True) if choice in {"2", "3"} else False
     output = ask("Natija fayli (ixtiyoriy)")
 
-    class Opts:
-        sub_wordlist = subdomain_finder.DEFAULT_WORDLIST
-        url_wordlist = dir_finder.DEFAULT_PATHS
-        querylist = dir_finder.DEFAULT_QUERIES
-        threads = threads
-        no_passive = False
-        no_active = False
-        queries = include_queries
-        extensions = ""
-        http_method = "GET"
-        secure = False
-        no_baseline = False
-        size_tolerance = 50
-        include_404 = False
-
-    args = Opts()
+    args = SimpleNamespace(
+        sub_wordlist=subdomain_finder.DEFAULT_WORDLIST,
+        url_wordlist=dir_finder.DEFAULT_PATHS,
+        querylist=dir_finder.DEFAULT_QUERIES,
+        threads=thread_count,
+        no_passive=False,
+        no_active=False,
+        queries=include_queries,
+        extensions="",
+        http_method="GET",
+        secure=False,
+        no_baseline=False,
+        size_tolerance=50,
+        include_404=False,
+    )
 
     if choice == "1":
         results = run_subdomain_mode(domain, args, use_color)
@@ -146,7 +146,7 @@ def interactive_run(use_color: bool) -> None:
         if output and hits:
             dir_finder.save_hits(Path(output), hits)
             print(color(f"[+] Saqlandi: {output}", Colors.GREEN, use_color))
-        return
+        return   
 
     # choice == 3
     subs = run_subdomain_mode(domain, args, use_color)
