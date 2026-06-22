@@ -1,0 +1,12 @@
+?forgot_password=yes
+?forgot_password=1
+?reset_password=yes
+?action=login
+?action=admin
+?page=login
+?page=admin
+?page=forgot
+?redirect=/admin
+?next=/login
+?debug=1
+?admin=1
