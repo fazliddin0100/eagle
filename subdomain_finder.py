@@ -134,6 +134,52 @@ def save_results(path: Path, results: dict[str, list[str]]) -> None:
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
 
+def print_subdomain_results(results: dict[str, list[str]], use_color: bool) -> None:
+    if not results:
+        print(color("[!] Hech qanday subdomain topilmadi.", Colors.RED, use_color))
+        return
+    print(color(f"\n{'SUBDOMAIN':<40} {'IP MANZILLAR'}", Colors.BOLD, use_color))
+    print("-" * 70)
+    for host, ips in sorted(results.items()):
+        print(f"{host:<40} {', '.join(ips)}")
+    print(color(f"\n[+] Jami: {len(results)} ta subdomain", Colors.GREEN + Colors.BOLD, use_color))
+
+
+def scan_subdomains(
+    domain: str,
+    wordlist_path: Path = DEFAULT_WORDLIST,
+    threads: int = 30,
+    do_passive: bool = True,
+    do_active: bool = True,
+    use_color: bool = True,
+) -> dict[str, list[str]]:
+    domain = normalize_domain(domain)
+    print(color(f"\n[*] Maqsad: {domain}", Colors.BOLD + Colors.CYAN, use_color))
+    print(color(f"[*] Passive: {do_passive} | Active: {do_active} | Threads: {threads}\n", Colors.CYAN, use_color))
+
+    all_results: dict[str, list[str]] = {}
+
+    if do_passive:
+        print(color("[*] crt.sh orqali qidirilmoqda...", Colors.YELLOW, use_color))
+        passive_subs = fetch_crt_sh(domain)
+        print(color(f"[+] crt.sh: {len(passive_subs)} ta subdomain topildi", Colors.GREEN, use_color))
+        if passive_subs:
+            print(color("[*] DNS tekshiruvi...", Colors.YELLOW, use_color))
+            verified = verify_subdomains(passive_subs, threads)
+            all_results.update(verified)
+            print(color(f"[+] DNS javob berdi: {len(verified)} ta\n", Colors.GREEN, use_color))
+
+    if do_active:
+        wordlist = load_wordlist(wordlist_path)
+        print(color(f"[*] Wordlist: {len(wordlist)} so'z — brute-force boshlandi...", Colors.YELLOW, use_color))
+        active_results = brute_force(domain, wordlist, threads)
+        all_results.update(active_results)
+        print(color(f"[+] Active: {len(active_results)} ta yangi subdomain\n", Colors.GREEN, use_color))
+
+    print_subdomain_results(all_results, use_color)
+    return all_results
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Domen uchun subdomain topish (Kali Linux / Python3)",
@@ -173,39 +219,17 @@ Misollar:
         do_passive = True
         do_active = True
 
-    print(color(f"\n[*] Maqsad: {domain}", Colors.BOLD + Colors.CYAN, use_color))
-    print(color(f"[*] Passive: {do_passive} | Active: {do_active} | Threads: {args.threads}\n", Colors.CYAN, use_color))
-
-    all_results: dict[str, list[str]] = {}
-
-    if do_passive:
-        print(color("[*] crt.sh orqali qidirilmoqda...", Colors.YELLOW, use_color))
-        passive_subs = fetch_crt_sh(domain)
-        print(color(f"[+] crt.sh: {len(passive_subs)} ta subdomain topildi", Colors.GREEN, use_color))
-
-        if passive_subs:
-            print(color("[*] DNS tekshiruvi...", Colors.YELLOW, use_color))
-            verified = verify_subdomains(passive_subs, args.threads)
-            all_results.update(verified)
-            print(color(f"[+] DNS javob berdi: {len(verified)} ta\n", Colors.GREEN, use_color))
-
-    if do_active:
-        wordlist = load_wordlist(args.wordlist)
-        print(color(f"[*] Wordlist: {len(wordlist)} so'z — brute-force boshlandi...", Colors.YELLOW, use_color))
-        active_results = brute_force(domain, wordlist, args.threads)
-        all_results.update(active_results)
-        print(color(f"[+] Active: {len(active_results)} ta yangi subdomain\n", Colors.GREEN, use_color))
+    all_results = scan_subdomains(
+        domain,
+        wordlist_path=args.wordlist,
+        threads=args.threads,
+        do_passive=do_passive,
+        do_active=do_active,
+        use_color=use_color,
+    )
 
     if not all_results:
-        print(color("[!] Hech qanday subdomain topilmadi.", Colors.RED, use_color))
         sys.exit(0)
-
-    print(color(f"{'SUBDOMAIN':<40} {'IP MANZILLAR'}", Colors.BOLD, use_color))
-    print("-" * 70)
-    for host, ips in sorted(all_results.items()):
-        print(f"{host:<40} {', '.join(ips)}")
-
-    print(color(f"\n[+] Jami: {len(all_results)} ta subdomain", Colors.GREEN + Colors.BOLD, use_color))
 
     if args.output:
         save_results(args.output, all_results)

@@ -190,6 +190,52 @@ def print_hits(hits, use_color):
         print(color(line, status_color(hit.status), use_color))
 
 
+
+
+def save_hits(path: Path, hits: list[Hit]) -> None:
+    path.write_text(
+        "\n".join(f"[{h.status}] {h.size} B  {h.url}" for h in hits) + ("\n" if hits else ""),
+        encoding="utf-8",
+    )
+
+
+def scan_urls(
+    targets,
+    wordlist_path=DEFAULT_PATHS,
+    querylist_path=DEFAULT_QUERIES,
+    include_queries=False,
+    extensions=None,
+    threads=25,
+    method="GET",
+    insecure=True,
+    use_baseline=True,
+    size_tolerance=50,
+    include_404=False,
+    use_color=True,
+):
+    status_filter = set(INTERESTING_CODES)
+    if include_404:
+        status_filter.add(404)
+    paths = load_wordlist(wordlist_path)
+    if include_queries:
+        paths += load_wordlist(querylist_path)
+    wordlist = expand_paths(paths, extensions or [])
+    print(color(f"\n[*] Maqsadlar: {len(targets)} | Yollar: {len(wordlist)}", Colors.CYAN, use_color))
+    all_hits = []
+    for i, base in enumerate(targets, 1):
+        print(color(f"\n[{i}/{len(targets)}] {base}", Colors.YELLOW, use_color))
+        hits = scan_target(
+            base, wordlist, threads, method, insecure,
+            use_baseline, size_tolerance, status_filter,
+        )
+        print_hits(hits, use_color)
+        all_hits.extend(hits)
+    if all_hits:
+        print(color(f"\n[+] Jami: {len(all_hits)} ta URL", Colors.GREEN, use_color))
+    else:
+        print(color("\n[!] Hech narsa topilmadi.", Colors.RED, use_color))
+    return all_hits
+
 def main():
     p = argparse.ArgumentParser(description="Aktiv URL va kataloglarni topish")
     p.add_argument("target", nargs="?", help="URL yoki domen")
@@ -227,27 +273,24 @@ def main():
         p.print_help()
         sys.exit(1)
 
-    print(color(f"\n[*] Maqsadlar: {len(targets)} | Yollar: {len(wordlist)}", Colors.CYAN, use_color))
-    all_hits = []
-    for i, base in enumerate(targets, 1):
-        print(color(f"\n[{i}/{len(targets)}] {base}", Colors.YELLOW, use_color))
-        hits = scan_target(
-            base, wordlist, args.threads, args.method, not args.secure,
-            not args.no_baseline, args.size_tolerance, status_filter,
-        )
-        print_hits(hits, use_color)
-        all_hits.extend(hits)
-
+    all_hits = scan_urls(
+        targets,
+        wordlist_path=args.wordlist,
+        querylist_path=args.querylist,
+        include_queries=args.queries,
+        extensions=[x for x in exts if x],
+        threads=args.threads,
+        method=args.method,
+        insecure=not args.secure,
+        use_baseline=not args.no_baseline,
+        size_tolerance=args.size_tolerance,
+        include_404=args.include_404,
+        use_color=use_color,
+    )
     if not all_hits:
-        print(color("\n[!] Hech narsa topilmadi.", Colors.RED, use_color))
         sys.exit(0)
-
-    print(color(f"\n[+] Jami: {len(all_hits)} ta URL", Colors.GREEN, use_color))
     if args.output:
-        args.output.write_text(
-            "\n".join(f"[{h.status}] {h.size} B  {h.url}" for h in all_hits) + "\n",
-            encoding="utf-8",
-        )
+        save_hits(args.output, all_hits)
         print(color(f"[+] Saqlandi: {args.output}", Colors.GREEN, use_color))
 
 
